@@ -9,7 +9,7 @@ A glowing brain for your local AI. Ask your model a question and watch the brain
 - **Brain page** that fires whenever your AI is thinking: questions typed on the page, requests from your other apps (via the built-in proxy), or just "the model is busy".
 - **"<MODEL> SAVED YOU $X" card**: tokens your model processed, priced at a paid API's rate.
 - Works with anything that speaks the OpenAI chat API: llama.cpp `llama-server`, Ollama, LM Studio.
-- Python 3.9+, standard library only. Nothing to install.
+- Python 3.11+, standard library only. Nothing to install.
 
 ## Quick start
 
@@ -113,7 +113,7 @@ There is exactly **one** outside call: once a day (at most) the server asks GitH
 
 ## Tests
 
-`python tests/run_tests.py` starts a fake backend and the server, asks one question, checks the streamed text and token counts, the log parser and the update check (against a fake release feed). CI runs it on Python 3.9 and 3.12, Ubuntu and Windows. `tests/screenshot.cjs` takes the screenshot (needs Node and Chrome).
+`python tests/run_tests.py` starts a fake backend and the server, asks one question, checks the streamed text and token counts, the log parser and the update check (against a fake release feed). CI runs it on Python 3.11 and 3.13, Ubuntu and Windows. `tests/screenshot.cjs` takes the screenshot (needs Node and Chrome).
 
 ## Security
 

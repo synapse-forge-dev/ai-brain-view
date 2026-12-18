@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ai-brain-view server. Python 3.9+, standard library only.
+"""ai-brain-view server. Python 3.11+, standard library only.
 
 Serves the brain page and relays questions to ANY OpenAI-compatible endpoint
 (llama.cpp llama-server, Ollama, LM Studio, ...). Counts tokens locally.
