@@ -6,7 +6,7 @@ Thanks for helping. Keep it small and friendly.
 ```
 python tests/run_tests.py
 ```
-No installs needed: it starts a fake model backend and the server on 127.0.0.1. CI runs the same on Python 3.9 and 3.12, Ubuntu and Windows.
+No installs needed: it starts a fake model backend and the server on 127.0.0.1. CI runs the same on Python 3.11 and 3.13, Ubuntu and Windows.
 
 ## Rules
 - **Standard library only** for `server.py` and tests. No pip dependencies, no build step, no frontend framework.
