@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07091a">
+<title>AI Brain View</title>
+<style>
+* {box-sizing:border-box}
+:root {color-scheme:dark;--muted:#9aa8c7;--ice:#9dcfff;--amber:#ffbd82;--mint:#91f6d4;--hair:#b6caff20}
+body {
+  margin:0;color:#edf3ff;background:#07091a;
+  background-image:radial-gradient(ellipse at 28% 35%,#11204688,transparent 56%),radial-gradient(ellipse at 88% 90%,#15133585,transparent 56%);
+  font:16px/1.4 "Segoe UI",system-ui,sans-serif;
+}
+button,input {font:inherit;color:inherit}
+button {display:grid;place-items:center;cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible {outline:2px solid var(--ice);outline-offset:3px}
+svg {display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,p {margin:0;font-weight:inherit}
+[hidden] {display:none!important}
+#say {
+  --pad:clamp(28px,4vw,84px);--gap:clamp(28px,4vw,92px);
+  width:min(100%,1980px);height:100vh;height:100dvh;min-height:660px;margin:auto;
+  padding:0 var(--pad) clamp(24px,5.2vh,68px);display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(350px,28.5vw,520px);
+  grid-template-rows:auto minmax(0,1fr) auto auto;column-gap:var(--gap);
+  grid-template-areas:"head head" "brain status" "chat status" "prompt status";
+}
+.mast {grid-area:head;display:flex;align-items:center;gap:16px;height:clamp(72px,10.5vh,118px)}
+h1 {display:flex;align-items:center;gap:13px;font-weight:560;font-size:23px;letter-spacing:-.045em}
+.mark {width:38px;height:38px;stroke-width:1.4;color:#a9caff;filter:drop-shadow(0 0 10px #546aff9c)}
+.model {display:flex;align-items:center;gap:11px;margin-left:auto;color:#cbd7f2;font-size:15px;font-weight:500;min-width:0;max-width:46%}
+.model span,.who {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.model::before {content:"";flex:none;width:7px;height:7px;background:#8891ae;box-shadow:0 0 0 5px #8891ae12;border-radius:50%}
+.connected .model::before {background:var(--mint);box-shadow:0 0 12px #44f7bf8c,0 0 0 5px #61e6bf12}
+.info {color:var(--muted);width:38px;height:38px;flex:none;border-radius:50%}
+.info:hover {color:white;background:#ffffff0c}
+#stage {grid-area:brain;min-height:0;position:relative;isolation:isolate}
+canvas {position:absolute;top:0;left:0;width:100%;height:100%;mask-image:linear-gradient(0deg,transparent,#000 7%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask-composite:intersect}
+aside {grid-area:status;display:flex;flex-direction:column;justify-content:space-between;gap:clamp(18px,4.5vh,60px);padding-top:clamp(12px,3vh,38px)}
+.activity {flex:1;display:flex;flex-direction:column}
+.state {display:flex;align-items:center;gap:14px;padding:0 6px 0 9px}
+.src {font-size:clamp(26px,2.07vw,38px);font-weight:500;letter-spacing:-.04em}
+.n {margin-left:auto;color:#a6b5d5;font-size:15px;text-align:right;text-wrap:balance}
+.n strong {color:var(--amber);font-weight:550}
+.wave {height:34px;width:28px;display:flex;align-items:center;justify-content:center;gap:3px;color:#92b5ff;flex:none}
+.wave i {width:3px;height:30%;background:currentColor;box-shadow:0 0 11px currentColor;border-radius:5px}
+.wave i:nth-child(even){height:62%;animation-delay:-.4s}
+.wave i:nth-child(3){height:90%;animation-delay:-.7s}
+.wave i:nth-child(4){animation-delay:-.85s}
+.working .wave {color:var(--amber)}
+.working .wave i {animation-name:listen;animation-duration:.78s;animation-iteration-count:infinite;animation-direction:alternate}
+@keyframes listen {from{transform:scaleY(.38)}to{transform:scaleY(1.2)}}
+#regions {flex:1;display:grid;grid-template-rows:repeat(6,1fr);gap:3px;margin-top:clamp(14px,2.7vh,32px);max-height:580px}
+.region {display:flex;align-items:center;gap:17px;padding:0 20px;min-height:40px;border:1px solid transparent;border-radius:16px;color:#bccae9;font-size:clamp(16px,1.14vw,22px);letter-spacing:.005em;transition:color .45s,border-color .45s,background-color .45s}
+.region>svg:first-child {color:#93a6d6;flex:none;width:1.3em;height:1.3em}
+.trace {width:37%;height:40px;overflow:visible;margin-left:auto}
+.trace line {stroke:#354261;stroke-width:1}
+.trace circle {fill:#56678e;stroke:none}
+.region.active {border-color:#ffb47640;background:linear-gradient(96deg,#eb85541c,#e19d5a08);color:#ffe0bf}
+.active>svg:first-child,.active .trace {color:var(--amber);filter:drop-shadow(0 0 6px #ff955c66)}
+.active .trace line {stroke:#ffbf7954}
+.active .trace circle {fill:#ffe1b9}
+.savings {
+  flex:none;isolation:isolate;position:relative;border:1px solid #73ddd945;border-radius:24px;
+  padding:clamp(20px,2.85vh,34px) clamp(20px,1.95vw,34px);overflow:hidden;
+  background:radial-gradient(ellipse at 10% 15%,#18505966,transparent 85%),linear-gradient(125deg,#0d1b2c,#0e132a);
+  box-shadow:0 18px 60px #0002,inset 0 1px #d2fff609;font-variant-numeric:tabular-nums;
+}
+.silk {position:absolute;width:100%;height:90%;top:-2%;right:0;z-index:-1;mask-image:linear-gradient(90deg,transparent 22%,#000 95%);stroke-width:1}
+.savings header,.savings footer {display:flex;align-items:center;gap:9px}
+.savings header {color:#c4f7e8;font-size:15px;font-weight:520}
+.savings header svg {color:var(--mint);filter:drop-shadow(0 0 8px #91f6d454)}
+.savings header strong {display:flex;gap:.3em;min-width:0;font-weight:inherit;white-space:nowrap}
+.savings p {overflow-wrap:anywhere}
+.amount {display:block;margin:.15em 0 .12em;font-size:clamp(46px,min(4.7vw,8.6vh),80px);font-weight:500;line-height:1.08;letter-spacing:-.065em;color:#9ff9d9;text-shadow:0 0 32px #68ffc42e;overflow-wrap:anywhere}
+.savings p,.savings footer {font-size:14px;color:#acbfdb}
+.savings footer {flex-wrap:wrap;row-gap:8px;border-top:1px solid #9bd6e126;margin-top:clamp(15px,2.45vh,32px);padding-top:clamp(14px,2.25vh,27px);gap:20px}
+.savings footer b {font-size:17px;color:#ecf7ff;font-weight:580;margin-right:.17em}
+.savings time {margin-left:auto;font-size:13px}
+#chat {grid-area:chat;display:none;max-height:clamp(115px,18vh,210px);min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#354268 transparent;overflow-wrap:anywhere;margin:0 0 22px;padding:0 12px 0 4px}
+#chat.on {display:block;min-height:72px}
+#reader {display:flex;flex-direction:column;width:min(720px,94%);max-height:83dvh;padding:24px}
+#reader:not([open]) {display:none}
+#reader header {display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+#reader #chat {min-height:0;max-height:none;margin:0}
+#expand {flex:none;width:32px;height:36px;color:#aebfe7;background:none}
+#expand svg {width:20px}
+#expand:hover {color:white}
+.m {display:flex;gap:15px;align-items:baseline;max-width:100%}
+.m>b {flex:none;font-size:12px;letter-spacing:.11em;text-transform:uppercase;font-weight:600;color:#929fc4;width:68px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m span {white-space:pre-wrap;min-width:0;overflow-wrap:anywhere}
+.m.you {color:#acbbdc;font-size:17px;margin-bottom:9px}
+.m.you:not(:first-child) {margin-top:24px}
+.m.ai {font-size:clamp(18px,1.35vw,24px);line-height:1.48;letter-spacing:-.012em;color:#e9eeff}
+.m.ai>b,.m.ai strong {color:#a9d3ff;font-weight:600}
+.m.note {color:#ffbcb4}
+.streaming::after {content:"";display:inline-block;width:.31em;height:.92em;margin-left:.24em;background:var(--ice);vertical-align:-.1em;box-shadow:0 0 12px #85afff99;border-radius:2px;animation:blink 1.4s infinite alternate}
+@keyframes blink {to{opacity:.32}}
+form {grid-area:prompt;display:flex;align-items:center;gap:12px;padding:10px 11px 10px 23px;background:#10162cde;border:1px solid #839eea4a;border-radius:21px;box-shadow:inset 0 1px #ffffff05,0 12px 46px #0002}
+form:focus-within {border-color:#80acfc99;box-shadow:0 0 24px #516eff12}
+form>svg {color:#a6baff}
+input {flex:1;min-width:0;font-size:18px;line-height:1.4;background:none;border:0;padding:5px;outline:none}
+input::placeholder {color:#98a7c6}
+form button {width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#b0dfff,#859bff);color:#08132c;transition:filter .2s}
+form button:hover {filter:brightness(1.15)}
+form button:disabled {opacity:.6;cursor:wait}
+form button svg {stroke-width:2;width:25px;height:25px}
+.p {font-size:13px;color:var(--ice);overflow-wrap:anywhere}
+dialog {width:min(440px,90%);border:1px solid #475276;border-radius:20px;color:#edf3ff;padding:28px;background:#10152b}
+dialog::backdrop {background:#030614aa;backdrop-filter:blur(10px)}
+dialog p {color:#c1cfea;margin:18px 0 0;font-size:15px;line-height:1.55}
+dialog button {float:right;color:var(--ice)}
+@media(max-width:960px),(max-aspect-ratio:11/10){
+  #say {--pad:clamp(16px,4.9vw,44px);max-width:780px;min-height:730px;padding-bottom:max(14px,env(safe-area-inset-bottom));
+    grid-template-columns:minmax(0,1fr);grid-template-rows:60px minmax(214px,1fr) auto auto auto auto;grid-template-areas:"head" "brain" "status" "save" "chat" "prompt"}
+  .mast {height:auto;gap:7px}
+  canvas {width:calc(100% + 2 * var(--pad));left:calc(-1 * var(--pad))}
+  h1 {font-size:18px;gap:8px}
+  .mark {width:29px;height:29px}
+  .model {font-size:13px;gap:8px;max-width:39%}
+  .info {width:30px;margin-right:-5px}
+  .info svg {width:19px}
+  aside {display:contents}
+  .activity {grid-area:status;margin:3px 0 15px}
+  .state {padding:0 2px;gap:8px}
+  .wave {height:24px;gap:2px;width:21px}
+  .wave i {width:2px}
+  .src {font-size:22px}
+  .n {font-size:13px}
+  #reader {padding:16px}
+  #reader #chat {margin:0;min-height:0}
+  #reader .m.ai {font-size:17px}
+  #reader .m {display:block}
+  #reader .m>b {display:block;margin-bottom:4px}
+  .savings footer {flex-wrap:wrap}
+  #regions {grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:5px;margin-top:9px}
+  .region {min-width:0;min-height:34px;padding:0 6px;gap:6px;border-radius:10px;font-size:clamp(12px,3.3vw,16px);background:#9aaaff08}
+  .trace {display:none}
+  .region.active {box-shadow:inset 0 -2px #ffb07388}
+  .savings .amount {font-size:clamp(36px,11.3vw,50px)}
+  .savings {grid-area:save;border-radius:18px;padding:15px 18px 14px;margin-bottom:14px}
+  .savings header {font-size:13px;gap:7px}
+  .savings header svg {width:18px;height:18px}
+  .amount {font-size:44px;margin:.12em 0 .07em}
+  .savings p,.savings footer,.savings time {font-size:12px}
+  .savings footer {margin-top:10px;padding-top:10px;gap:14px}
+  .savings footer b {font-size:14px}
+  #chat {max-height:clamp(90px,13vh,140px);padding:0 2px;margin-bottom:13px}
+  #chat.on {min-height:66px}
+  .m {gap:7px}
+  .m>b {width:40px;font-size:10px;letter-spacing:.06em}
+  .m.you {font-size:13px;margin-bottom:4px}
+  .m.ai,.m.note {font-size:15px;line-height:1.45}
+  form {border-radius:16px;padding:7px 8px 7px 14px;gap:6px}
+  form>svg {width:18px}
+  input {font-size:16px}
+  form button {width:38px;height:38px;border-radius:11px}
+}
+@media(max-width:360px){
+  .region {font-size:11px;gap:4px;padding:0 2px}
+  .savings time {display:none}
+  .model {max-width:30%}
+  .mast {gap:3px}
+  form>svg {display:none}
+}
+@media(prefers-reduced-motion:reduce){*,*::after {animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="say">
+  <header class="mast">
+    <h1><svg class="mark" aria-hidden="true" viewBox="0 0 40 40">
+      <defs><linearGradient id="orbit" x2="1" y2="1"><stop stop-color="#8ef0ff"/><stop offset="1" stop-color="#9e84ff"/></linearGradient></defs>
+      <g stroke="url(#orbit)"><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(-40 20 20)"/><ellipse cx="20" cy="20" rx="18" ry="8" transform="rotate(40 20 20)"/></g>
+      <circle cx="20" cy="20" r="3.2" fill="#bedfff" stroke="none"/><circle cx="31" cy="10.5" r="2.5" fill="#91edff" stroke="none"/>
+    </svg>AI Brain View</h1>
+    <div class="model"><span></span></div>
+    <button class="info" aria-label="About this view" title="About this view"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.3"/></svg></button>
+  </header>
+  <div id="stage"><canvas aria-label="A glowing brain showing model activity and estimated topics"></canvas></div>
+  <aside>
+    <section class="activity" aria-label="Model activity">
+      <header class="state">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <h2 class="src" role="status">Connecting</h2>
+        <p class="n"></p>
+      </header>
+      <div id="regions"></div>
+    </section>
+    <section class="savings" hidden aria-label="Estimated savings">
+      <svg class="silk" aria-hidden="true" viewBox="0 0 460 225" preserveAspectRatio="none"></svg>
+      <header><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 3Q11 12 20 13Q11 14 10 23Q9 14 0 13Q9 12 10 3" fill="currentColor" stroke="none"/><path d="M19 2v6m-3-3h6"/></svg><strong><span class="who"></span> saved you</strong></header>
+      <b class="amount"></b>
+      <p class="comparison"></p>
+      <footer><span><b class="tasks"></b> tasks</span><span><b class="tokens"></b> tokens</span><time></time></footer>
+    </section>
+  </aside>
+  <section id="chat" role="log" aria-label="Conversation" tabindex="0"><div class="m you" hidden><b>You</b><span class="q"></span></div><div class="m ai" hidden><b>AI</b><span class="a"></span></div></section>
+  <form>
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-9 9c-1.2 0-2.4-.2-3.5-.7L3 21l1.2-5.4A9 9 0 1 1 21 11.5Z"/><path d="M8 12h.1m3.9 0h.1m3.9 0h.1" stroke-width="2.3"/></svg>
+    <input maxlength="600" placeholder="Ask your model something" aria-label="Ask your model something" autocomplete="off">
+    <button type="button" hidden id="expand" aria-label="Expand conversation" title="Expand conversation"><svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M4 14v6h6m-6 0 7-7"/></svg></button>
+    <button type="submit" aria-label="Send message"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
+  </form>
+</main>
+<dialog id="reader" aria-labelledby="reader-title">
+  <header><h2 id="reader-title">Conversation</h2><button aria-label="Close conversation"><svg viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></svg></button></header>
+</dialog>
+<dialog id="about" aria-labelledby="about-title">
+  <button aria-label="Close"><svg viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></svg></button>
+  <h2 id="about-title">Reading the brain</h2>
+  <p>Regions are topic guesses based on keywords in the latest prompt. Flashes follow the model’s output. When available, token probabilities control the glow. A stronger glow doesn’t guarantee a correct answer.</p>
+  <p>A general pulse means the model is busy. The slow breathing light at rest is decorative.</p>
+  <p>Savings estimate the price of the same input and output tokens at the comparison model’s rates. Counts may be approximate. Local running costs are excluded.</p>
+</dialog>
+<script>
+'use strict';
+const screenCanvas=document.querySelector('canvas'), ctx=screenCanvas.getContext('2d',{alpha:true});
+const {sin,cos,exp,hypot,PI}=Math;
+let seed=732;
+function rand(){seed=Math.imul(seed,1664525)+1013904223|0;return (seed>>>0)/4294967296}
+function surface(w,h=w){let a=document.createElement('canvas');a.width=w;a.height=h;return a}
+const ink=surface(1).getContext('2d');
+function curve(d){
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('d',d);
+  const length=path.getTotalLength(), points=[];
+  for(let i=0;i<=Math.ceil(length/3);i++){
+    let {x,y}=path.getPointAtLength(Math.min(length,i*3));points.push({x,y});
+  }
+  return {shape:new Path2D(d),points};
+}
+// Cortex, hindbrain and pons. The sampled boundaries also seed the outer neurons.
+const regions=[
+curve('M28 354 Q9 315 39 275 Q35 224 88 190 Q99 142 159 124 Q186 79 248 79 Q289 39 344 48 Q390 13 459 33 Q513 7 571 38 Q633 22 680 62 Q743 59 782 108 Q837 112 865 171 Q914 190 924 248 Q967 284 960 336 Q990 376 969 423 Q972 474 927 501 Q906 540 849 530 Q802 548 759 520 C687 491 648 556 581 550 Q542 579 497 567 Q453 602 403 582 Q345 593 320 548 Q277 531 290 473 Q251 465 221 485 Q178 520 134 494 Q77 498 58 450 Q10 423 28 354Z'),
+curve('M647 566 C691 543 713 518 758 540 C815 561 860 533 878 562 C905 616 841 674 781 674 C725 687 653 655 631 610 Q618 588 647 566Z'),
+curve('M506 578 Q556 578 593 558 L625 553 Q598 600 648 655 Q667 695 707 742 Q701 764 663 760 Q612 725 580 677 Q550 675 536 643 Q500 636 506 578Z')
+];
+const folds=[
+'M459 33 C510 79 438 108 472 155 S530 218 505 273 Q490 304 506 336',
+'M571 38 Q532 60 551 100 C599 185 516 182 585 239 Q616 258 579 312',
+'M290 473 C303 386 403 429 482 371 S643 372 710 294 Q744 254 802 266',
+'M221 485 C203 433 277 427 253 371 Q229 310 293 297 C357 284 398 334 446 301',
+'M28 354 Q67 304 127 329 C194 357 155 412 214 413',
+'M88 190 C148 156 199 212 254 177 S314 99 385 119 Q432 137 414 192',
+'M159 124 Q214 98 245 143','M344 48 Q318 78 340 119',
+'M39 275 C97 246 101 287 157 254 S241 202 285 242 Q316 266 366 235 C386 213 429 224 465 254',
+'M320 548 C331 457 410 493 461 443 S557 457 632 396 Q659 372 704 389',
+'M403 582 C408 524 483 546 520 506 S615 500 664 445 Q685 420 716 435',
+'M680 62 C603 137 728 142 671 217 Q633 265 662 331',
+'M782 108 Q721 148 765 188 C790 219 837 185 865 171',
+'M960 336 C917 276 873 354 832 323 Q774 284 749 349 C721 413 790 459 759 520',
+'M927 501 C872 481 907 438 849 422 Q792 402 831 365',
+'M969 423 Q948 370 892 397','M134 494 Q92 429 134 397',
+'M293 297 Q344 329 316 388','M482 371 Q437 369 417 353'
+].map(curve);
+for(let i=0;i<7;i++)folds.push(curve('M'+(636+i*4)+' '+(601+i*6)+' Q764 '+(522+i*24)+' '+(879-i*4)+' '+(570+i*9)));
+const nodes=[],edges=[],pulses=[];
+function add(x,y,r){
+  nodes.push({x,y,r,links:[],power:0,heat:0,phase:rand()*6,size:.85+rand()**3*2.4});
+}
+regions.forEach(({shape,points},r)=>{
+  for(let i=0;i<points.length-4;i+=7+Math.floor(rand()*6))add(points[i].x,points[i].y,r);
+  const [x0,y0,w,h,count]=[[20,20,960,570,225],[620,515,280,180,25],[500,550,210,220,10]][r];
+  for(let i=0;i<count;i++){
+    let best=0,bx,by;
+    for(let j=0;j<16;){
+      let x=x0+w*rand(),y=y0+h*rand();
+      if(!ink.isPointInPath(shape,x,y))continue;
+      j++;
+      let d=Infinity;
+      for(let n of nodes)d=Math.min(d,(x-n.x)**2+(y-n.y)**2);
+      if(d>best){best=d;bx=x;by=y}
+    }
+    add(bx,by,r);
+  }
+});
+for(let a of nodes){
+  let near=nodes.map(b=>({b,d:hypot(b.x-a.x,b.y-a.y)})).filter(e=>e.d>0&&e.d<112).sort((u,v)=>u.d-v.d);
+  for(let {b,d} of near.slice(0,(a.r?5:7)+Math.floor(rand()*5))){
+    if(a.links.some(e=>e.a===b))continue;
+    let bend=(rand()-.5)*.53;
+    const e={a,b,d,x:(a.x+b.x)/2+(a.y-b.y)*bend,y:(a.y+b.y)/2+(b.x-a.x)*bend};
+    a.links.push(e);b.links.push(e);edges.push(e);
+  }
+}
+function point(e,u){
+  let v=1-u;
+  return [v*v*e.a.x+2*v*u*e.x+u*u*e.b.x,v*v*e.a.y+2*v*u*e.y+u*u*e.b.y];
+}
+const blue='#236cff',cyan='#39cfff',violet='#7944ff',gold='#ff903c',rose='#ff496a',red='#ff0b19';
+function sprite(color,soft=false){
+  const s=soft?256:96,c=surface(s),g=c.getContext('2d'),m=s/2;
+  let grad=g.createRadialGradient(m,m,0,m,m,m);
+  for(let [p,a] of (soft?[[0,1],[.25,.72],[.5,.32],[.75,.075],[1,0]]:[[0,1],[.09,.75],[.21,.33],[.46,.1],[1,0]]))
+    grad.addColorStop(p,color+Math.round(255*a).toString(16).padStart(2,'0'));
+  g.fillStyle=grad;g.fillRect(0,0,s,s);return c;
+}
+const glow={},mist={};
+for(let c of [blue,cyan,violet,gold,rose,red]){glow[c]=sprite(c);mist[c]=sprite(c,true)}
+function light(g,img,x,y,r,a){
+  g.globalAlpha=Math.min(1,a);g.drawImage(img,x-r,y-r,r*2,r*2);
+}
+function dot(g,x,y,r,color,a){
+  g.globalAlpha=a;g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,2*PI);g.fill();
+}
+function hue(x,y){return y>395+80*sin(x*.009)||x>780?violet:sin(x*.011+y*.016)>.15?cyan:blue}
+// Bake fine filaments, faint dust and resting synapses once per resolution.
+const base=surface(1);
+let scale,ox,oy,small;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+function resize(){
+  const w=screenCanvas.clientWidth,h=screenCanvas.clientHeight;
+  if(!w||!h)return;
+  const k=Math.min(devicePixelRatio,2,2100/w,1750/h);
+  screenCanvas.width=base.width=Math.round(w*k);
+  screenCanvas.height=base.height=Math.round(h*k);
+  scale=Math.min(w/1060,h/858)*k;
+  small=scale/k<.6;
+  ox=w*k/2-500*scale;oy=h*k/2-390*scale;
+  const g=base.getContext('2d');
+  g.setTransform(scale,0,0,scale,ox,oy);g.globalCompositeOperation='lighter';
+  seed=337;
+  light(g,mist[blue],390,302,720,.17);light(g,mist[violet],738,436,562,.14);
+  for(let i=0;i<1700;i++){
+    let x=rand()*1800-400,y=rand()*1200-210;
+    dot(g,x,y,rand()**4*1+.25,hue(x,y),rand()*.56);
+  }
+  for(let n of nodes){
+    let c=hue(n.x,n.y);
+    light(g,mist[c],n.x,n.y,50+rand()*75,.018+rand()*.033);
+  }
+  for(const r of regions){g.globalAlpha=.4;g.fillStyle="#072271";g.fill(r.shape)}
+  for(let e of edges){
+    let {a,b,x,y,d}=e;
+    g.strokeStyle=rand()<.42?'#899fff':hue(x,y);
+    g.globalAlpha=(.15+rand()*.5)*(1-d/156);g.lineWidth=.45+rand()*.91;
+    g.beginPath();g.moveTo(a.x,a.y);g.quadraticCurveTo(x,y,b.x,b.y);g.stroke();
+    for(let i=0;i<3;i++){
+      let [px,py]=point(e,rand());
+      dot(g,px,py,rand()*.87+.24,'#79cbff',rand()*.6);
+    }
+  }
+  for(let [index,{points}] of [...regions,...folds].entries()){
+    let outer=index<3;
+    for(let j=0;j<(outer?24:10);j++){
+      let a=rand()*6,b=rand()*6,drift=rand()**1.6*(outer?21:14);
+      g.beginPath();
+      for(let [i,p] of points.entries()){
+        let x=p.x+drift*(sin(a+i*.09)+.33*cos(i*.21+b)),y=p.y+drift*(cos(b+i*.075)+.3*sin(i*.17+a));
+        g.lineTo(x,y);
+        if(rand()<.25)dotDust(x,y);
+      }
+      g.strokeStyle=j%3===0?violet:j%3===1?cyan:'#607fff';
+      g.globalAlpha=(outer ? .115 : index<21 ? .158 : .082)*(.4+rand());g.lineWidth=.4+rand()*.72;g.stroke();
+    }
+    function dotDust(x,y){
+      g.fillStyle='#69baff';g.globalAlpha=rand()*.52;
+      g.fillRect(x+rand()*9-4,y+rand()*9-4,rand()*1.65,1.15);
+    }
+  }
+  for(let n of nodes){
+    let {x,y,size}=n,c=hue(x,y);
+    light(g,glow[c],x,y,size*9,.72);
+    dot(g,x,y,size*1.3,c,.72);dot(g,x,y,size*.75,'#cfefff',.76);
+  }
+}
+resize();new ResizeObserver(resize).observe(screenCanvas);
+
+
+// Heat centroid, label anchor, and extent in the original silhouette coordinates.
+const lobes=[
+  ['memory',501,298,510,354,219,170],
+  ['logic',266,183,281,123,232,170],
+  ['language',811,321,826,391,224,221],
+  ['security',161,368,157,424,207,156],
+  ['creative',578,140,576,67,250,144],
+  ['emotion',467,479,448,534,238,137]
+].map(([name,x,y,lx,ly,w,h])=>({name,x,y,lx,ly,w,h}));
+const seams=new Path2D('M39 275 C136 315 250 248 323 287 Q353 303 374 405 L290 473 M323 287 Q405 264 412 185 Q407 101 344 48 M412 185 C486 163 593 223 683 194 Q713 110 782 108 M683 194 C638 258 678 338 637 405 Q624 475 693 516 M374 405 Q494 378 637 405');
+const mask=new Path2D();
+for(const r of regions)mask.addPath(r.shape);
+const shade=sprite('#04061b',true);
+// Pre-render the thermal falloff. The soft edge blends with the blue tissue.
+function thermal(colors){
+  const c=surface(384),g=c.getContext('2d'),f=g.createRadialGradient(192,192,0,192,192,192);
+  colors.forEach(([p,color])=>f.addColorStop(p,color));
+  g.fillStyle=f;g.fillRect(0,0,384,384);return c;
+}
+const heat=thermal([[0,'#fffdeb'],[.09,'#ffedbd'],[.23,'#ffac53eb'],[.44,'#ff506bb8'],[.69,'#ce2e9463'],[1,'#9525af00']]),
+ alarm=thermal([[0,'#ffdfae'],[.2,'#ff3022'],[.53,'#f50024cd'],[1,'#b6002700']]);
+// Keep activity at zero until a request actually arrives. Motion at rest
+// only changes the illumination of the existing synapses.
+const unit=(v,d=0)=>Number.isFinite(v)?Math.min(1,Math.max(0,v)):d;
+lobes.forEach(l=>{l.v=l.target=0});
+let t=0,last=0,level=0,targetLevel=0,bluff=0,targetBluff=0,neural=false;
+function setNeural(active){neural=active}
+window.setMind=input=>{
+  if(input==null)input={level:0,pillars:{},honesty:1};
+  targetLevel=unit(input.level,targetLevel);
+  targetBluff=unit(1-(input.honesty??1)*1.9);
+  for(const l of lobes){
+    if(input.labels)l.label=input.labels[l.name]||l.name;
+    if(input.pillars)l.target=unit(input.pillars[l.name]);
+  }
+};
+function update(dt){
+  const ease=1-exp(-dt*6);
+  level+=(targetLevel-level)*ease;
+  bluff+=(targetBluff-bluff)*ease;
+  let best=lobes[0];
+  for(const l of lobes){
+    l.v+=(l.target-l.v)*ease;
+    l.cx=l.x+16*sin(.73*t+l.x);l.cy=l.y+12*cos(.95*t+l.y);
+    if(l.v>best.v)best=l;
+  }
+  return best;
+}
+function scan(best,breath){
+  ctx.save();ctx.clip(mask);
+  for(let l of lobes){
+    if(l.v<.002)continue;
+    const a=unit(l.v**.63*1.17)*(.94+.06*breath),r=.89+.35*l.v;
+    let w=l.w*r,h=l.h*r;
+    ctx.globalAlpha=a;ctx.drawImage(heat,l.cx-w,l.cy-h,w*2,h*2);
+    if(l===best&&bluff>.01&&l.v>.001){
+      ctx.globalAlpha=unit(l.v*4)*bluff*(.84+.15*sin(t*3.5));
+      ctx.drawImage(alarm,l.cx-w,l.cy-h,w*2,h*2);
+    }
+  }
+  ctx.restore();ctx.setLineDash([3,7]);ctx.lineWidth=1.35;ctx.strokeStyle='#c0e2ff';ctx.globalAlpha=.4;ctx.stroke(seams);ctx.setLineDash([]);
+}
+function fire(n,angle,hops){
+  if(reduced.matches||pulses.length>=60)return;
+  let dx=cos(angle),dy=sin(angle),score=-Infinity,edge;
+  for(let e of n.links){
+    let b=e.a===n?e.b:e.a;
+    let s=((b.x-n.x)*dx+(b.y-n.y)*dy)/e.d+rand()*.22+e.d*.002;
+    if(s>score){score=s;edge=e}
+  }
+  if(score>.32)pulses.push({e:edge,start:n,angle,hops,u:0,speed:(350+rand()*135)/edge.d});
+}
+function signals(dt,breath){
+  for(const n of nodes){
+    let v=0;
+    for(const l of lobes){
+      if(l.v<.005)continue;
+      const d=((n.x-l.cx)/l.w)**2+((n.y-l.cy)/l.h)**2;
+      v=Math.max(v,l.v*(1-d*1.08));
+    }
+    n.heat=v;n.power*=exp(-dt*4.2);
+  }
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  for(let i=pulses.length-1;i>=0;i--){
+    let p=pulses[i],{e,start}=p,forward=start===e.a,end=forward?e.b:e.a;
+    p.u+=dt*p.speed*(.76+.34*level);
+    if(p.u>=1&&!p.done){
+      end.power=1;p.done=true;
+      if(p.hops)fire(end,p.angle+(rand()-.5)*.52,p.hops-1);
+    }
+    if((p.u-1)*e.d>48){pulses.splice(i,1);continue}
+    let c=end.heat>.28?(bluff>.42?red:gold):cyan;
+    let at=u=>point(e,forward?u:1-u),[x,y]=at(Math.min(1,p.u));
+    let px=x,py=y;
+    for(let j=0;j<6;j++){
+      let u=Math.max(0,p.u-(j+1)*8/e.d);
+      if(u>=1)continue;
+      let [qx,qy]=at(u);
+      ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(qx,qy);
+      ctx.strokeStyle=c;ctx.lineWidth=13-j;ctx.globalAlpha=.29-j*.047;ctx.stroke();
+      ctx.strokeStyle='#fff9eb';ctx.lineWidth=4.2-j*.6;ctx.globalAlpha=.96-j*.16;ctx.stroke();
+      if(!u)break;
+      px=qx;py=qy;
+    }
+    if(p.done)continue;
+    light(ctx,glow[c],x,y,42,1);dot(ctx,x,y,3.5,'#fffdf4',1);
+  }
+  for(let n of nodes){
+    let {x,y,size,power,heat:v}=n;
+    const drift=.5+.5*sin(n.phase+t*1.3+x*.007);
+    const a=(.09+.32*drift+.24*breath)*(1-.5*v)+level*.2*breath;
+    let c=v>.3?(bluff>.4?red:gold):hue(x,y);
+    light(ctx,glow[c],x,y,(8+4*breath)*size+power*37+v*16,a+power+v*.55);
+    if(power+v>.3)dot(ctx,x,y,size*(1+power+v*.44),'#fff6e3',Math.min(1,power+v*.66));
+  }
+}
+function labels(best){
+
+  ctx.globalCompositeOperation='source-over';ctx.textBaseline='middle';
+  lobes.forEach((l,i)=>{
+    const warm=unit((l.v-.18)*2.2),danger=best===l&&l.v>.01&&bluff>.42;
+    const tint=(a,b)=>'rgb('+a.map((v,j)=>Math.round(v+(b[j]-v)*warm)).join(',')+')';
+    const color=danger?'#ff5463':tint([101,202,255],[255,174,101]);
+    const text=(l.label||l.name).toUpperCase().split('').join(String.fromCharCode(8201));
+    ctx.save();ctx.translate(l.lx,l.ly);ctx.scale(1,.39);
+    light(ctx,shade,0,0,170,.92);light(ctx,shade,0,0,135,.84);
+    ctx.restore();
+    ctx.textAlign='center';ctx.font='500 '+(small?27:18)+'px "Segoe UI",sans-serif';
+    ctx.globalAlpha=.84+.16*warm;ctx.fillStyle=tint([222,237,255],[255,247,219]);
+    ctx.shadowColor=warm>.52?color:'#030626';ctx.shadowBlur=6*scale;
+    ctx.fillText(text,l.lx,l.ly);ctx.shadowBlur=0;
+  });
+}
+let due=0;
+function frame(now){
+  const interval=1000/(reduced.matches?12:neural||pulses.length?60:28);
+  if(now<due-1){requestAnimationFrame(frame);return}
+  due=Math.max(due+interval,now+interval-8);
+  const dt=Math.min(.08,(now-last)/1000);last=now;
+  if(!reduced.matches)t+=dt;
+  const breath=.5+.5*sin(t*.99),best=update(dt);
+  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation='copy';
+  ctx.drawImage(base,0,0);ctx.globalCompositeOperation='source-over';
+  ctx.setTransform(scale,0,0,scale,ox,oy);
+  ctx.globalCompositeOperation='lighter';
+  light(ctx,mist[cyan],325+140*sin(.42*t),300+76*cos(.5*t),445,.045+.08*breath);
+  light(ctx,mist[violet],755,485,375,.12-.065*breath);
+  ctx.globalCompositeOperation='source-over';
+  scan(best,breath);signals(dt,breath);labels(best);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "note": "Estimate. Edit name/in/out to compare against any paid API. Prices are US dollars per million tokens.",
+  "source": "platform.claude.com/docs/en/about-claude/pricing, read 2026-12-18",
+  "compare": {"name": "Claude Sonnet 5.5", "in": 2, "out": 10}
+}
